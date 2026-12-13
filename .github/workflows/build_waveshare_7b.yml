@@ -17,23 +17,23 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
 
-      - name: Force bounce_buffer_size_px in lcd_bus C source
+      - name: Locate and patch bounce_buffer_size_px
         run: |
           python3 -c '
           import glob, re
           patched = False
-          for path in glob.glob("ext_mod/lcd_bus/**/*rgb*", recursive=True):
-              with open(path, "r") as f:
+          for path in glob.glob("**/*.[ch]", recursive=True):
+              with open(path, "r", errors="ignore") as f:
                   code = f.read()
-              if "esp_lcd_new_rgb_panel" in code:
-                  print("=== FOUND IN:", path)
-                  new_code, n = re.subn(r"(esp_lcd_new_rgb_panel\s*\(\s*&([a-zA-Z0-9_]+))", r"\2.bounce_buffer_size_px = 1024 * 10; \1", code)
+              if "esp_lcd_rgb_panel_config_t" in code and "pclk_hz" in code:
+                  print("=== FOUND CONFIG IN:", path)
+                  new_code, n = re.subn(r"(\.pclk_hz\s*=[^,]+,)", r"\1 .bounce_buffer_size_px = 1024 * 10,", code)
                   if n > 0:
                       with open(path, "w") as f:
                           f.write(new_code)
-                      print("=== SUCCESSFULLY PATCHED:", n, "occurrences")
+                      print("=== PATCHED:", path)
                       patched = True
-          assert patched, "Could not find esp_lcd_new_rgb_panel call!"
+          assert patched, "Config not found!"
           '
 
       - name: Build lvgl_micropython for ESP32-S3 Octal 16MB (Verified Bounce Buffer)
