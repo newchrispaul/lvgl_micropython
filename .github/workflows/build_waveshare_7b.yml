@@ -10,38 +10,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          submodules: false
+          submodules: true
 
-      - name: Install dependencies
+      - name: List configs and rgb_bus files
         run: |
-          sudo apt-get update
-          sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
-
-      - name: Locate and patch bounce_buffer_size_px
-        run: |
-          python3 -c '
-          import glob, re
-          patched = False
-          for path in glob.glob("**/*.[ch]", recursive=True):
-              with open(path, "r", errors="ignore") as f:
-                  code = f.read()
-              if "esp_lcd_rgb_panel_config_t" in code and "pclk_hz" in code:
-                  print("=== FOUND CONFIG IN:", path)
-                  new_code, n = re.subn(r"(\.pclk_hz\s*=[^,]+,)", r"\1 .bounce_buffer_size_px = 1024 * 10,", code)
-                  if n > 0:
-                      with open(path, "w") as f:
-                          f.write(new_code)
-                      print("=== PATCHED:", path)
-                      patched = True
-          assert patched, "Config not found!"
-          '
-
-      - name: Build lvgl_micropython for ESP32-S3 Octal 16MB (Verified Bounce Buffer)
-        run: |
-          python3 make.py esp32 BOARD=ESP32_GENERIC_S3 BOARD_VARIANT=SPIRAM_OCT DISPLAY=rgb_display INDEV=gt911 --flash-size=16 --enable-cdc-repl=y --enable-uart-repl=n CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y CONFIG_SPIRAM_RODATA=y
-
-      - name: Upload firmware .bin
-        uses: actions/upload-artifact@v4
-        with:
-          name: waveshare-7b-micropython-bin-verified
-          path: build/*.bin
+          find . -maxdepth 4 -iname "*waveshare*" -o -iname "*rgb*bus*"
