@@ -17,26 +17,31 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
 
-      - name: Patch bounce_buffer_size_px safely
+      - name: Force bounce_buffer_size_px in lcd_bus C source
         run: |
           python3 -c '
-          import glob
-          for path in glob.glob("ext_mod/lcd_bus/**/rgb_bus.c", recursive=True):
+          import glob, re
+          patched = False
+          for path in glob.glob("ext_mod/lcd_bus/**/*rgb*", recursive=True):
               with open(path, "r") as f:
                   code = f.read()
-              if "esp_lcd_new_rgb_panel(" in code:
-                  code = code.replace("esp_lcd_new_rgb_panel(&panel_config", "panel_config.bounce_buffer_size_px = 1024 * 10; esp_lcd_new_rgb_panel(&panel_config")
-                  with open(path, "w") as f:
-                      f.write(code)
-                  print("Patched:", path)
+              if "esp_lcd_new_rgb_panel" in code:
+                  print("=== FOUND IN:", path)
+                  new_code, n = re.subn(r"(esp_lcd_new_rgb_panel\s*\(\s*&([a-zA-Z0-9_]+))", r"\2.bounce_buffer_size_px = 1024 * 10; \1", code)
+                  if n > 0:
+                      with open(path, "w") as f:
+                          f.write(new_code)
+                      print("=== SUCCESSFULLY PATCHED:", n, "occurrences")
+                      patched = True
+          assert patched, "Could not find esp_lcd_new_rgb_panel call!"
           '
 
-      - name: Build lvgl_micropython for ESP32-S3 Octal 16MB (Bounce Buffer)
+      - name: Build lvgl_micropython for ESP32-S3 Octal 16MB (Verified Bounce Buffer)
         run: |
           python3 make.py esp32 BOARD=ESP32_GENERIC_S3 BOARD_VARIANT=SPIRAM_OCT DISPLAY=rgb_display INDEV=gt911 --flash-size=16 --enable-cdc-repl=y --enable-uart-repl=n CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y CONFIG_SPIRAM_RODATA=y
 
       - name: Upload firmware .bin
         uses: actions/upload-artifact@v4
         with:
-          name: waveshare-7b-micropython-bin-bounce
+          name: waveshare-7b-micropython-bin-verified
           path: build/*.bin
