@@ -1,0 +1,28 @@
+name: Build Waveshare 7B MicroPython
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
+
+      - name: Build lvgl_micropython for ESP32-S3 Octal 16MB
+        run: |
+          python3 make.py esp32 BOARD=ESP32_GENERIC_S3 BOARD_VARIANT=SPIRAM_OCT DISPLAY=rgb_display INDEV=gt911 --flash-size=16 --enable-cdc-repl=y --enable-uart-repl=n
+
+      - name: Upload firmware .bin
+        uses: actions/upload-artifact@v4
+        with:
+          name: waveshare-7b-micropython-bin
+          path: build/*.bin
