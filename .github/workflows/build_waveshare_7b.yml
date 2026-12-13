@@ -17,12 +17,17 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
 
-      - name: Build lvgl_micropython for ESP32-S3 Octal 16MB (Stable 80MHz + 64B Cache)
+      - name: Patch bounce_buffer_size_px for 1024x600 RGB
+        run: |
+          sed -i 's/\.fb_in_psram = 1/\.fb_in_psram = 1, .bounce_buffer_size_px = 1024 * 10/g' ext_mod/lcd_bus/esp32_src/rgb_bus.c
+          grep -n "bounce_buffer_size_px" ext_mod/lcd_bus/esp32_src/rgb_bus.c || true
+
+      - name: Build lvgl_micropython for ESP32-S3 Octal 16MB (Bounce Buffer)
         run: |
           python3 make.py esp32 BOARD=ESP32_GENERIC_S3 BOARD_VARIANT=SPIRAM_OCT DISPLAY=rgb_display INDEV=gt911 --flash-size=16 --enable-cdc-repl=y --enable-uart-repl=n CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y CONFIG_SPIRAM_RODATA=y
 
       - name: Upload firmware .bin
         uses: actions/upload-artifact@v4
         with:
-          name: waveshare-7b-micropython-bin-stable
+          name: waveshare-7b-micropython-bin-bounce
           path: build/*.bin
