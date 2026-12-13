@@ -17,10 +17,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
 
-      - name: Patch bounce_buffer_size_px for 1024x600 RGB
+      - name: Patch bounce_buffer_size_px safely
         run: |
-          sed -i 's/\.fb_in_psram = 1/\.fb_in_psram = 1, .bounce_buffer_size_px = 1024 * 10/g' ext_mod/lcd_bus/esp32_src/rgb_bus.c
-          grep -n "bounce_buffer_size_px" ext_mod/lcd_bus/esp32_src/rgb_bus.c || true
+          python3 -c '
+          import glob
+          for path in glob.glob("ext_mod/lcd_bus/**/rgb_bus.c", recursive=True):
+              with open(path, "r") as f:
+                  code = f.read()
+              if "esp_lcd_new_rgb_panel(" in code:
+                  code = code.replace("esp_lcd_new_rgb_panel(&panel_config", "panel_config.bounce_buffer_size_px = 1024 * 10; esp_lcd_new_rgb_panel(&panel_config")
+                  with open(path, "w") as f:
+                      f.write(code)
+                  print("Patched:", path)
+          '
 
       - name: Build lvgl_micropython for ESP32-S3 Octal 16MB (Bounce Buffer)
         run: |
