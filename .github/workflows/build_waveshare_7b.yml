@@ -20,14 +20,15 @@ jobs:
       - name: Patch bounce_buffer in esp32_src/rgb_bus.c
         run: |
           python3 -c '
+          import re
           path = "ext_mod/lcd_bus/esp32_src/rgb_bus.c"
           with open(path, "r") as f:
               code = f.read()
-          assert ".pclk_hz" in code, "pclk_hz not found"
-          code = code.replace(".pclk_hz =", ".bounce_buffer_size_px = 1024 * 10, .pclk_hz =")
+          new_code, n = re.subn(r"\.bounce_buffer_size_px\s*=\s*[^,\n]+", ".bounce_buffer_size_px = 1024 * 10", code)
+          assert n > 0, "bounce_buffer_size_px not found in rgb_bus.c"
           with open(path, "w") as f:
-              f.write(code)
-          print("=== PATCHED .bounce_buffer_size_px IN rgb_bus.c ===")
+              f.write(new_code)
+          print("=== REPLACED .bounce_buffer_size_px IN", n, "PLACES ===")
           '
 
       - name: Build lvgl_micropython for ESP32-S3 Octal 16MB
@@ -38,4 +39,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: waveshare-7b-micropython-bin-bounce
-          path: build/*.bin
+          path: |
+            build/**/*.bin
+            *.bin
