@@ -12,17 +12,7 @@ jobs:
         with:
           submodules: false
 
-      - name: Install dependencies
+      - name: Inspect rgb_bus.c structure
         run: |
-          sudo apt-get update
-          sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
-
-      - name: Build lvgl_micropython for ESP32-S3 Octal 16MB (Stable 80MHz + 64B Cache)
-        run: |
-          python3 make.py esp32 BOARD=ESP32_GENERIC_S3 BOARD_VARIANT=SPIRAM_OCT DISPLAY=rgb_display INDEV=gt911 --flash-size=16 --enable-cdc-repl=y --enable-uart-repl=n CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y CONFIG_SPIRAM_RODATA=y
-
-      - name: Upload firmware .bin
-        uses: actions/upload-artifact@v4
-        with:
-          name: waveshare-7b-micropython-bin-stable
-          path: build/*.bin
+          git submodule update --init ext_mod/lcd_bus
+          grep -n -C 25 "esp_lcd_new_rgb_panel" ext_mod/lcd_bus/esp32_src/rgb_bus.c
