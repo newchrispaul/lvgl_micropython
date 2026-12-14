@@ -12,9 +12,30 @@ jobs:
         with:
           submodules: true
 
-      - name: Inspect Waveshare TOML and rgb_bus.c
+      - name: Install dependencies
         run: |
-          echo "=== TOML ==="
-          cat display_configs/Waveshare-ESP32-S3-Touch-LCD-4.3B.toml
-          echo "=== RGB_BUS.C ==="
-          grep -n -C 15 "esp_lcd_new_rgb_panel" ext_mod/lcd_bus/esp32_src/rgb_bus.c
+          sudo apt-get update
+          sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
+
+      - name: Patch bounce_buffer in esp32_src/rgb_bus.c
+        run: |
+          python3 -c '
+          path = "ext_mod/lcd_bus/esp32_src/rgb_bus.c"
+          with open(path, "r") as f:
+              code = f.read()
+          assert ".pclk_hz" in code, "pclk_hz not found"
+          code = code.replace(".pclk_hz =", ".bounce_buffer_size_px = 1024 * 10, .pclk_hz =")
+          with open(path, "w") as f:
+              f.write(code)
+          print("=== PATCHED .bounce_buffer_size_px IN rgb_bus.c ===")
+          '
+
+      - name: Build lvgl_micropython for ESP32-S3 Octal 16MB
+        run: |
+          python3 make.py esp32 BOARD=ESP32_GENERIC_S3 BOARD_VARIANT=SPIRAM_OCT DISPLAY=rgb_display INDEV=gt911 --flash-size=16 --enable-cdc-repl=y --enable-uart-repl=n CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y CONFIG_SPIRAM_RODATA=y
+
+      - name: Upload firmware .bin
+        uses: actions/upload-artifact@v4
+        with:
+          name: waveshare-7b-micropython-bin-bounce
+          path: build/*.bin
