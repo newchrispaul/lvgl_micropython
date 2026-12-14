@@ -10,15 +10,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          submodules: true
+          submodules: false
 
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
 
-      - name: Patch bounce_buffer with GCC pragma in rgb_bus.c
+      - name: Init only lcd_bus submodule and patch bounce_buffer
         run: |
+          git submodule update --init ext_mod/lcd_bus
           python3 -c '
           path = "ext_mod/lcd_bus/esp32_src/rgb_bus.c"
           with open(path, "r") as f:
@@ -26,7 +27,7 @@ jobs:
           code = "#pragma GCC diagnostic ignored \"-Woverride-init\"\n" + code.replace(".pclk_hz =", ".bounce_buffer_size_px = 1024 * 10, .pclk_hz =")
           with open(path, "w") as f:
               f.write(code)
-          print("=== PATCHED rgb_bus.c WITH PRAGMA ===")
+          print("=== PATCHED rgb_bus.c SUCCESSFULLY ===")
           '
 
       - name: Build lvgl_micropython for ESP32-S3 Octal 16MB
@@ -37,6 +38,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: waveshare-7b-micropython-bin-bounce
-          path: |
-            build/**/*.bin
-            *.bin
+          path: build/*.bin
