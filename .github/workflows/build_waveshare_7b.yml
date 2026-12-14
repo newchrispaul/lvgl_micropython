@@ -17,21 +17,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
 
-      - name: Patch bounce_buffer in esp32_src/rgb_bus.c
+      - name: Patch bounce_buffer with GCC pragma in rgb_bus.c
         run: |
           python3 -c '
           path = "ext_mod/lcd_bus/esp32_src/rgb_bus.c"
           with open(path, "r") as f:
               code = f.read()
-          code = code.replace(".pclk_hz =", ".bounce_buffer_size_px = 1024 * 10, .pclk_hz =")
+          code = "#pragma GCC diagnostic ignored \"-Woverride-init\"\n" + code.replace(".pclk_hz =", ".bounce_buffer_size_px = 1024 * 10, .pclk_hz =")
           with open(path, "w") as f:
               f.write(code)
+          print("=== PATCHED rgb_bus.c WITH PRAGMA ===")
           '
-          sed -i 's/-Werror/-Wno-error=override-init/g' ext_mod/lcd_bus/micropython.cmake || true
 
       - name: Build lvgl_micropython for ESP32-S3 Octal 16MB
         run: |
-          CFLAGS_EXTRA="-Wno-override-init -Wno-error" python3 make.py esp32 BOARD=ESP32_GENERIC_S3 BOARD_VARIANT=SPIRAM_OCT DISPLAY=rgb_display INDEV=gt911 --flash-size=16 --enable-cdc-repl=y --enable-uart-repl=n CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y CONFIG_SPIRAM_RODATA=y
+          python3 make.py esp32 BOARD=ESP32_GENERIC_S3 BOARD_VARIANT=SPIRAM_OCT DISPLAY=rgb_display INDEV=gt911 --flash-size=16 --enable-cdc-repl=y --enable-uart-repl=n CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y CONFIG_SPIRAM_RODATA=y
 
       - name: Upload firmware .bin
         uses: actions/upload-artifact@v4
