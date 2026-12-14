@@ -12,25 +12,9 @@ jobs:
         with:
           submodules: true
 
-      - name: Install dependencies
+      - name: Inspect Waveshare TOML and rgb_bus.c
         run: |
-          sudo apt-get update
-          sudo apt-get install -y git cmake ninja-build build-essential libusb-1.0-0 python3-pip python3-venv
-
-      - name: Create Waveshare 7B config from 4.3B template
-        run: |
+          echo "=== TOML ==="
           cat display_configs/Waveshare-ESP32-S3-Touch-LCD-4.3B.toml
-          sed -e 's/800/1024/g' -e 's/480/600/g' display_configs/Waveshare-ESP32-S3-Touch-LCD-4.3B.toml > waveshare_7b.toml
-          cat waveshare_7b.toml
-
-      - name: Build lvgl_micropython using official Waveshare B profile
-        run: |
-          python3 make.py esp32 --config=waveshare_7b.toml
-
-      - name: Upload firmware .bin
-        uses: actions/upload-artifact@v4
-        with:
-          name: waveshare-7b-micropython-bin-official
-          path: |
-            build/**/*.bin
-            *.bin
+          echo "=== RGB_BUS.C ==="
+          grep -n -C 15 "esp_lcd_new_rgb_panel" ext_mod/lcd_bus/esp32_src/rgb_bus.c
